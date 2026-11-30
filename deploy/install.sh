@@ -87,6 +87,7 @@ chown -R daftar:daftar "$APP_DIR"
 cp "$SRC_DIR/deploy/daftar.service" /etc/systemd/system/daftar.service
 install -m 755 "$SRC_DIR/deploy/daftar-user" /usr/local/bin/daftar-user
 install -m 755 "$SRC_DIR/deploy/update.sh" /usr/local/bin/daftar-update
+install -m 755 "$SRC_DIR/deploy/reset.sh" /usr/local/bin/daftar-reset
 systemctl daemon-reload
 
 if [[ $FIRST_INSTALL -eq 1 ]]; then
