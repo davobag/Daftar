@@ -3,7 +3,6 @@
   "use strict";
   var $ = D.$, toFa = D.toFa, toEn = D.toEn, esc = D.esc;
   var entries = [], pendingDelete = null, expanded = {}, selected = {};
-  var day = null, allDays = false; // journal page: one date at a time (null = latest)
 
   // double entry: each entry posts to its account, and (mirrored) to its counter account when it has one
   function postings(list) {
@@ -116,29 +115,9 @@
 
     var period = (from ? "از " + toFa(from) + " " : "") + (to ? "تا " + toFa(to) : "");
     $("summaryNote").textContent = period ? "(" + period.trim() + ")" : "(تا امروز)";
-    // ---------- page the journal by date ----------
-    var counts = {};
-    rows.forEach(function (r) { counts[r.e.date] = (counts[r.e.date] || 0) + 1; });
-    var dates = Object.keys(counts).sort(); // oldest → newest
-    if (!dates.length) day = null;
-    else if (!day || !counts[day]) {
-      // keep near the chosen day: the closest earlier date with vouchers, else the newest
-      var before = day ? dates.filter(function (d) { return d <= day; }) : [];
-      day = before.length ? before[before.length - 1] : dates[dates.length - 1];
-    }
-    var di = dates.indexOf(day);
-    $("daySelect").innerHTML = dates.slice().reverse().map(function (d) {
-      return '<option value="' + d + '">' + toFa(d) + " (" + D.fmt(counts[d]) + " ردیف)</option>";
-    }).join("");
-    if (day) $("daySelect").value = day;
-    $("daySelect").disabled = allDays || !dates.length;
-    $("dayPrev").disabled = $("dayFirst").disabled = allDays || di <= 0;
-    $("dayNext").disabled = $("dayLast").disabled = allDays || di < 0 || di >= dates.length - 1;
-    $("dayAll").checked = allDays;
-    var totalRows = rows.length;
-    if (!allDays && day) rows = rows.filter(function (r) { return r.e.date === day; });
-
-    $("journalNote").textContent = "(" + (allDays ? "" : toFa(day || "") + "، ") + D.fmt(rows.length) + (allDays ? "" : " از " + D.fmt(totalRows)) + " ردیف" + (accQ ? "، حساب: " + toFa(accQ) : "") + (detQ ? "، تفصیلی: " + toFa(detQ) : "") + ")";
+    // with an account or detail chosen this is its ledger (ریز حساب): every posting, no paging
+    $("journalTitle").firstChild.nodeValue = accQ || detQ ? "ریز گردش حساب " : "دفتر روزنامه ";
+    $("journalNote").textContent = "(" + D.fmt(rows.length) + " ردیف" + (accQ ? "، حساب: " + toFa(accQ) : "") + (detQ ? "، تفصیلی: " + toFa(detQ) : "") + ")";
 
     // detail (تفصیلی) balances
     var detRows = D.details.filter(function (d) { return detTot[d.id]; });
@@ -190,25 +169,6 @@
 
   ["rFrom", "rTo", "rAccount", "rDetail"].forEach(function (id) { $(id).addEventListener("input", render); });
   $("onlyNoCounter").addEventListener("change", render);
-  function stepDay(to) {
-    var opts = Array.prototype.map.call($("daySelect").options, function (o) { return o.value; }).reverse(); // oldest → newest
-    var i = opts.indexOf(day);
-    if (to === "first") day = opts[0]; else if (to === "last") day = opts[opts.length - 1];
-    else if (opts[i + to]) day = opts[i + to];
-    selected = {}; render();
-  }
-  $("dayPrev").addEventListener("click", function () { stepDay(-1); });
-  $("dayNext").addEventListener("click", function () { stepDay(1); });
-  $("dayFirst").addEventListener("click", function () { stepDay("first"); });
-  $("dayLast").addEventListener("click", function () { stepDay("last"); });
-  $("daySelect").addEventListener("change", function () { day = $("daySelect").value; selected = {}; render(); });
-  $("dayAll").addEventListener("change", function () { allDays = $("dayAll").checked; selected = {}; render(); });
-  // keyboard: Alt+← / Alt+→ moves between days
-  document.addEventListener("keydown", function (ev) {
-    if (!ev.altKey || allDays) return;
-    if (ev.key === "ArrowRight") { ev.preventDefault(); stepDay(-1); } // RTL: right = back in time
-    else if (ev.key === "ArrowLeft") { ev.preventDefault(); stepDay(1); }
-  });
   $("journalBody").addEventListener("change", function (ev) {
     var id = ev.target.dataset && ev.target.dataset.sel; if (!id) return;
     if (ev.target.checked) selected[id] = 1; else delete selected[id];
