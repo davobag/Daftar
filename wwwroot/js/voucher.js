@@ -36,6 +36,17 @@
   }
   $("vAmount").addEventListener("input", updateHint);
 
+  // transfer fee: a separate voucher, debit = fee account from settings, credit = the bank on this voucher's credit row
+  function updateFeeHint() {
+    var f = D.parseAmount($("vFee").value), hint = $("vFeeHint"), feeAcc = D.accById(D.cfg.transferFeeAccountId);
+    if (!(f > 0)) { hint.textContent = feeAcc ? "اگر خالی یا صفر باشد سند کارمزد ثبت نمی‌شود." : ""; return; }
+    if (!feeAcc) { hint.innerHTML = 'حساب کارمزد در <a href="/settings">تنظیمات</a> انتخاب نشده.'; return; }
+    var bank = crAcc.selected;
+    hint.innerHTML = "سند جدا: <b>" + esc(feeAcc.name) + "</b> بدهکار، " + (bank ? "<b>" + esc(bank.name) + "</b> بستانکار" : "ردیف بستانکار (بانک) را پر کنید") + ".";
+  }
+  $("vFee").addEventListener("input", updateFeeHint);
+  $("vCrAcc").addEventListener("input", updateFeeHint);
+
   // Enter moves forward: date → debit account; the last field (amount) submits
   $("vDate").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("vDesc").focus(); } });
   $("vDesc").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("vDrAcc").focus(); } });
@@ -49,7 +60,8 @@
     pickers.forEach(function (p) { p.set(null, true); p.close(); });
     $("vErr").textContent = ""; $("editNote").hidden = true; $("vBack").hidden = true; $("vReset").hidden = false;
     $("vTitle").textContent = "صدور سند حسابداری"; $("vSave").textContent = "ثبت سند"; $("vSave").disabled = false;
-    updateHint();
+    $("vFeeWrap").hidden = false;
+    updateHint(); updateFeeHint();
   }
   $("vReset").addEventListener("click", function () { resetForm(false); $("vDrAcc").focus(); });
 
@@ -63,6 +75,7 @@
     $("vSave").textContent = "ذخیره‌ی اصلاحات";
     $("vReset").hidden = true; $("vBack").hidden = false;
     $("vBack").textContent = inline ? "انصراف از اصلاح" : "انصراف";
+    $("vFeeWrap").hidden = true; // the fee is its own voucher; edit it there
     listDay = e.date; highlight = e.id; renderList();
     $("vDate").value = toFa(e.date); $("vMethod").value = e.method; $("vDesc").value = e.desc || "";
     $("editNote").hidden = false;
@@ -97,6 +110,11 @@
     if (!dr && !cr) return fail("دست کم یکی از ردیف‌های بدهکار یا بستانکار را پر کنید.");
     if (dr && cr && dr.acc === cr.acc) return fail("حساب بدهکار و بستانکار نمی‌تواند یکی باشد.");
     if (isNaN(amount) || amount <= 0) return fail("مبلغ را به " + D.unitName[D.cfg.inputCurrency] + " و بدون اعشار وارد کنید.");
+    var fee = editing ? 0 : D.parseAmount($("vFee").value);
+    if (isNaN(fee) || fee < 0) return fail("کارمزد را به " + D.unitName[D.cfg.inputCurrency] + " و بدون اعشار وارد کنید، یا خالی بگذارید.");
+    if (fee > 0 && !D.accById(D.cfg.transferFeeAccountId)) return fail("حساب کارمزد انتقال را اول در تنظیمات انتخاب کنید.");
+    if (fee > 0 && !cr) return fail("برای کارمزد، ردیف بستانکار (بانکی که پول از آن برداشته می‌شود) را پر کنید.");
+    if (fee > 0 && cr.acc === D.cfg.transferFeeAccountId) return fail("حساب کارمزد با حساب بستانکار یکی است.");
     err.textContent = "";
 
     // keep the original orientation when editing, so an entry booked on its credit side stays there
@@ -108,7 +126,8 @@
       date: date, accountId: main.acc, detailId: main.det,
       debit: primary === "dr" ? rial : 0, credit: primary === "cr" ? rial : 0,
       counterAccountId: other ? other.acc : null, counterDetailId: other ? other.det : null,
-      paymentMethod: $("vMethod").value, description: $("vDesc").value.trim()
+      paymentMethod: $("vMethod").value, description: $("vDesc").value.trim(),
+      transferFee: fee > 0 ? fee * D.inFactor() : 0
     };
     var wasEdit = editing, btn = $("vSave"); btn.disabled = true;
     D.api(wasEdit ? "PUT" : "POST", wasEdit ? "/api/entries/" + wasEdit.id : "/api/entries", payload).then(function (saved) {
@@ -124,7 +143,8 @@
       entries.push(e);
       resetForm(true);
       listDay = e.date; highlight = e.id; renderList();
-      D.setStatus("سند شماره " + toFa(e.id) + " ثبت شد.");
+      if (fee > 0) D.api("GET", "/api/entries").then(function (all) { entries = (all || []).map(D.fromServer); renderList(); });
+      D.setStatus("سند شماره " + toFa(e.id) + " ثبت شد." + (fee > 0 ? " سند کارمزد انتقال هم ثبت شد." : ""));
       if (!touch) $("vDrAcc").focus(); else window.scrollTo({ top: 0, behavior: "smooth" });
     }).catch(function (e) {
       err.textContent = "ثبت نشد: " + ((e && e.message) || "اتصال به سرور برقرار نیست.");

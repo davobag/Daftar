@@ -4,7 +4,7 @@ namespace Daftar.Models;
 
 /// <summary>داده‌ای که فرم برای ثبت یا ویرایش سند می‌فرستد. مبالغ به ریال.</summary>
 public record EntryInput(string? Date, int AccountId, long Debit, long Credit, string? PaymentMethod, string? Description, int? CounterAccountId = null,
-    int? DetailId = null, int? CounterDetailId = null)
+    int? DetailId = null, int? CounterDetailId = null, long TransferFee = 0)
 {
     private static readonly Regex DateRx = new(@"^(\d{4})/(\d{2})/(\d{2})$", RegexOptions.Compiled);
 
@@ -27,6 +27,7 @@ public record EntryInput(string? Date, int AccountId, long Debit, long Credit, s
         else if (CounterAccountId == AccountId) errors["counterAccountId"] = ["حساب متقابل نمی‌تواند همان حساب سند باشد."];
         if (Debit < 0 || Credit < 0) errors["amount"] = ["مبلغ نمی‌تواند منفی باشد."];
         else if (Debit == 0 && Credit == 0) errors["amount"] = ["یکی از مبالغ بدهکار یا بستانکار را وارد کنید."];
+        if (TransferFee < 0) errors["transferFee"] = ["کارمزد نمی‌تواند منفی باشد."];
         if (!Methods.Contains(PaymentMethod)) errors["paymentMethod"] = ["روش پرداخت معتبر نیست."];
         if ((Description?.Length ?? 0) > 2000) errors["description"] = ["توضیحات خیلی بلند است."];
         return errors;

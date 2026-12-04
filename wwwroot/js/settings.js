@@ -6,6 +6,10 @@
   function fill() {
     $("sIn").value = D.cfg.inputCurrency; $("sOut").value = D.cfg.reportCurrency;
     $("sPort").value = toFa(D.cfg.port); $("sBind").value = D.cfg.bindAddress;
+    $("sFeeAcc").innerHTML = '<option value="">— انتخاب نشده —</option>' + D.treeOrder().map(function (x) {
+      return '<option value="' + x.a.id + '">' + "\u00a0\u00a0".repeat(x.depth) + toFa(x.a.code) + " - " + D.esc(x.a.name) + "</option>";
+    }).join("");
+    $("sFeeAcc").value = D.cfg.transferFeeAccountId ? String(D.cfg.transferFeeAccountId) : "";
   }
 
   $("settingsForm").addEventListener("submit", function (ev) {
@@ -13,7 +17,8 @@
     var err = $("settingsErr"); err.textContent = "";
     var port = parseInt(toEn($("sPort").value), 10);
     if (!(port >= 1024 && port <= 65535)) { err.textContent = "پورت باید عددی بین ۱۰۲۴ و ۶۵۵۳۵ باشد."; return; }
-    var body = { port: port, bindAddress: $("sBind").value, inputCurrency: $("sIn").value, reportCurrency: $("sOut").value };
+    var body = { port: port, bindAddress: $("sBind").value, inputCurrency: $("sIn").value, reportCurrency: $("sOut").value,
+      transferFeeAccountId: $("sFeeAcc").value ? +$("sFeeAcc").value : null };
     $("settingsSave").disabled = true;
     D.api("PUT", "/api/settings", body).then(function (r) {
       D.cfg = r.settings;
@@ -32,5 +37,5 @@
       .then(function () { $("settingsSave").disabled = false; });
   });
 
-  D.start(function () { fill(); });
+  D.start(function () { D.loadAccounts().catch(function () {}).then(fill); });
 })();

@@ -20,6 +20,9 @@ public class AppSettings
     /// <summary>واحد نمایش گزارش‌ها: Toman یا Rial.</summary>
     public string ReportCurrency { get; set; } = "Rial";
 
+    /// <summary>حساب بدهکارِ کارمزد انتقال (مثلاً «هزینه کارمزد بانکی»). بستانکارش همان بانکِ ردیف بستانکار سند است.</summary>
+    public int? TransferFeeAccountId { get; set; }
+
     public static readonly string[] Currencies = ["Toman", "Rial"];
 
     public static AppSettings Load(string contentRoot)

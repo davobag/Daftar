@@ -17,14 +17,40 @@ public static class EntryEndpoints
                     e.Debit, e.Credit, e.PaymentMethod, e.Description, e.CreatedAt, e.CounterAccountId, e.DetailId, e.CounterDetailId))
                 .ToListAsync());
 
-        g.MapPost("/", async (EntryInput input, AppDbContext db) =>
+        g.MapPost("/", async (EntryInput input, AppDbContext db, IWebHostEnvironment env) =>
         {
             var errors = await Validate(input, db);
             if (errors.Count > 0) return Results.ValidationProblem(errors);
             var e = new JournalEntry { CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
             input.ApplyTo(e);
+
+            // کارمزد انتقال: سند جدا، بدهکار = حساب کارمزد از تنظیمات، بستانکار = همان بانکِ ردیف بستانکار این سند
+            JournalEntry? fee = null;
+            if (input.TransferFee > 0)
+            {
+                var feeAcc = Daftar.Settings.AppSettings.Load(env.ContentRootPath).TransferFeeAccountId;
+                if (feeAcc is null || !await db.Accounts.AnyAsync(a => a.Id == feeAcc))
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["transferFee"] = ["حساب کارمزد انتقال در تنظیمات انتخاب نشده."] });
+                int? bank = e.Credit > 0 ? e.AccountId : e.CounterAccountId;
+                int? bankDet = e.Credit > 0 ? e.DetailId : e.CounterDetailId;
+                if (bank is null)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["transferFee"] = ["برای کارمزد، ردیف بستانکار (بانکی که پول از آن برداشته می‌شود) را پر کنید."] });
+                if (bank == feeAcc)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["transferFee"] = ["حساب کارمزد با حساب بستانکار یکی است."] });
+                fee = new JournalEntry
+                {
+                    Date = e.Date, AccountId = feeAcc.Value, Debit = input.TransferFee, Credit = 0,
+                    CounterAccountId = bank, CounterDetailId = bankDet, PaymentMethod = e.PaymentMethod,
+                    Description = "کارمزد انتقال" + (string.IsNullOrEmpty(e.Description) ? "" : " - " + e.Description),
+                    CreatedAt = e.CreatedAt.AddMilliseconds(1), UpdatedAt = e.UpdatedAt
+                };
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync();
             db.JournalEntries.Add(e);
+            if (fee is not null) db.JournalEntries.Add(fee);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Created($"/api/entries/{e.Id}", await View(db, e.Id));
         });
 

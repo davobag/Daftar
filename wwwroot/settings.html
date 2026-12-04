@@ -27,6 +27,10 @@
           <select id="sBind"><option value="0.0.0.0">مستقیم با IP و پورت</option><option value="127.0.0.1">فقط از طریق nginx</option></select>
         </label>
       </div>
+      <label>حساب کارمزد انتقال <span class="unit">(بدهکارِ کارمزد در سند)</span>
+        <select id="sFeeAcc"></select>
+      </label>
+      <div class="hint">در «سند حسابداری» اگر کارمزد انتقال وارد کنید، یک سند جدا ثبت می‌شود: این حساب بدهکار، و همان بانکی که در ردیف بستانکار سند است بستانکار.</div>
       <div class="hint">تغییر واحدها فوراً اعمال می‌شود. تغییر پورت یا دسترسی، برنامه را چند ثانیه‌ای روی تنظیم جدید راه‌اندازی مجدد می‌کند. مبالغ همیشه به ریال ذخیره می‌شوند، پس تغییر واحد روی سندهای قبلی اثری ندارد.</div>
       <div class="err" id="settingsErr" role="alert"></div>
       <div class="btns"><button type="submit" class="primary" id="settingsSave">ذخیره تنظیمات</button></div>
