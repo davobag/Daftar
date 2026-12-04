@@ -224,3 +224,6 @@ a.btn.primary { background: var(--accent); border-color: var(--accent); color: v
 td.acts-col { white-space: nowrap; }
 td.acts-col .confirm { white-space: nowrap; }
 @media (max-width: 640px) { .day-pager select { order: -1; flex: 1 1 100%; } .day-pager label.check { margin-inline-start: 0; } }
+tr.just-saved td { background: var(--accent-soft); }
+@media (prefers-reduced-motion: no-preference) { tr.just-saved td { animation: flash 1.6s ease-out; } }
+@keyframes flash { from { background: var(--accent); } to { background: var(--accent-soft); } }

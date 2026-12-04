@@ -85,6 +85,26 @@
       </div>
     </form>
   </section>
+
+  <section class="panel" aria-labelledby="vListTitle">
+    <h2 id="vListTitle">اسناد روز <span class="unit" id="vListNote"></span></h2>
+    <div class="day-pager">
+      <button type="button" class="small" id="lFirst">اولین</button>
+      <button type="button" class="small" id="lPrev">→ روز قبل</button>
+      <select id="lDay" aria-label="تاریخ"></select>
+      <button type="button" class="small" id="lNext">روز بعد ←</button>
+      <button type="button" class="small" id="lLast">آخرین</button>
+      <button type="button" class="small" id="lToday">امروز</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th class="acts-col">عملیات</th><th class="amt">ش. سند</th><th>ساعت ثبت</th><th>بدهکار</th><th>بستانکار</th><th class="amt">مبلغ</th><th>روش پرداخت</th><th>شرح</th></tr></thead>
+        <tbody id="vListBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="vListEmpty" hidden>در این روز سندی ثبت نشده.</p>
+    <div class="hint">مبالغ به <span class="outUnit">ریال</span>. هر سند در روزِ «تاریخ سند» خودش می‌نشیند.</div>
+  </section>
 </div>
 <script src="/js/common.js"></script>
 <script src="/js/voucher.js"></script>

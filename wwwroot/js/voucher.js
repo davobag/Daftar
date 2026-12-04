@@ -3,6 +3,7 @@
   "use strict";
   var $ = D.$, toFa = D.toFa, esc = D.esc;
   var entries = [], editing = null; // editing = the entry being changed
+  var listDay = null, highlight = null, pendingDelete = null, inlineEdit = false; // vouchers list under the form
   var touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
 
   function accPicker(prefix, next) {
@@ -40,7 +41,7 @@
   $("vDesc").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("vDrAcc").focus(); } });
 
   function resetForm(keep) {
-    editing = null;
+    editing = null; inlineEdit = false;
     var keepDate = keep && $("vDate").value, keepMethod = keep && $("vMethod").value;
     $("voucherForm").reset();
     $("vDate").value = keepDate || toFa(D.todayJ());
@@ -52,15 +53,17 @@
   }
   $("vReset").addEventListener("click", function () { resetForm(false); $("vDrAcc").focus(); });
 
-  function startEdit(id) {
+  function startEdit(id, inline) {
     var e = entries.find(function (x) { return String(x.id) === String(id); });
     if (!e) { $("vErr").textContent = "سند شماره " + toFa(id) + " پیدا نشد."; return; }
     resetForm(false);
-    editing = e;
+    editing = e; inlineEdit = !!inline;
     var v = D.asVoucher(e);
     $("vTitle").textContent = "اصلاح سند شماره " + toFa(e.id);
     $("vSave").textContent = "ذخیره‌ی اصلاحات";
     $("vReset").hidden = true; $("vBack").hidden = false;
+    $("vBack").textContent = inline ? "انصراف از اصلاح" : "انصراف";
+    listDay = e.date; highlight = e.id; renderList();
     $("vDate").value = toFa(e.date); $("vMethod").value = e.method; $("vDesc").value = e.desc || "";
     $("editNote").hidden = false;
     if (v.both) {
@@ -111,12 +114,16 @@
     D.api(wasEdit ? "PUT" : "POST", wasEdit ? "/api/entries/" + wasEdit.id : "/api/entries", payload).then(function (saved) {
       var e = D.fromServer(saved);
       if (wasEdit) {
+        entries = entries.map(function (x) { return x.id === e.id ? e : x; });
         D.setStatus("سند شماره " + toFa(e.id) + " اصلاح شد.");
-        setTimeout(goBack, 400);
+        if (!inlineEdit) { setTimeout(goBack, 400); return; }
+        resetForm(true); btn.disabled = false;
+        listDay = e.date; highlight = e.id; renderList();
         return;
       }
       entries.push(e);
       resetForm(true);
+      listDay = e.date; highlight = e.id; renderList();
       D.setStatus("سند شماره " + toFa(e.id) + " ثبت شد.");
       if (!touch) $("vDrAcc").focus(); else window.scrollTo({ top: 0, behavior: "smooth" });
     }).catch(function (e) {
@@ -130,13 +137,84 @@
     return "/";
   }
   function goBack() { location.href = backUrl(); }
-  $("vBack").addEventListener("click", function (ev) { ev.preventDefault(); goBack(); });
+  $("vBack").addEventListener("click", function (ev) {
+    ev.preventDefault();
+    if (inlineEdit) { resetForm(true); renderList(); } else goBack();
+  });
+
+  // ---------- vouchers of one day, under the form ----------
+  function timeOf(ms) { var d = new Date(ms); return toFa(D.pad(d.getHours()) + ":" + D.pad(d.getMinutes())); }
+  function side(s) { return s ? D.sideLabel(s.acc, s.det) : '<span class="counter missing">؟</span>'; }
+  function dayList() {
+    var counts = {};
+    entries.forEach(function (e) { counts[e.date] = (counts[e.date] || 0) + 1; });
+    if (listDay && !counts[listDay]) counts[listDay] = 0;
+    return { counts: counts, dates: Object.keys(counts).sort() };
+  }
+  function renderList() {
+    var dl = dayList(), dates = dl.dates;
+    if (!listDay) listDay = dates.length ? dates[dates.length - 1] : D.todayJ();
+    if (!dl.counts.hasOwnProperty(listDay)) { dl.counts[listDay] = 0; dates.push(listDay); dates.sort(); }
+    var di = dates.indexOf(listDay);
+    $("lDay").innerHTML = dates.slice().reverse().map(function (d) {
+      return '<option value="' + d + '">' + toFa(d) + " (" + D.fmt(dl.counts[d]) + " سند)</option>";
+    }).join("");
+    $("lDay").value = listDay;
+    $("lPrev").disabled = $("lFirst").disabled = di <= 0;
+    $("lNext").disabled = $("lLast").disabled = di >= dates.length - 1;
+    var list = entries.filter(function (e) { return e.date === listDay; })
+      .sort(function (a, b) { return (a.createdAt - b.createdAt) || (a.id - b.id); });
+    $("vListNote").textContent = "(" + toFa(listDay) + "، " + D.fmt(list.length) + " سند)";
+    $("vListBody").innerHTML = list.map(function (e) {
+      var v = D.asVoucher(e), cls = [];
+      if (String(e.id) === String(highlight)) cls.push("just-saved");
+      if (editing && editing.id === e.id) cls.push("selected");
+      var actions = String(pendingDelete) === String(e.id)
+        ? '<span class="confirm">حذف شود؟ <button type="button" class="small danger" data-del-yes="' + e.id + '">بله</button><button type="button" class="small" data-del-no="1">نه</button></span>'
+        : '<button type="button" class="small" data-edit="' + e.id + '">اصلاح</button> <button type="button" class="small" data-del="' + e.id + '">حذف</button>';
+      return "<tr" + (cls.length ? ' class="' + cls.join(" ") + '"' : "") + '><td class="acts-col">' + actions + '</td><td class="amt">' + toFa(e.id) + '</td><td class="time">' + timeOf(e.createdAt) + "</td>" +
+        "<td>" + side(v.dr) + "</td><td>" + side(v.cr) + "</td>" +
+        '<td class="amt">' + (v.both ? D.fmtOut(e.debit) + " / " + D.fmtOut(e.credit) : D.fmtOut(v.amount)) + "</td>" +
+        "<td>" + esc(e.method) + '</td><td class="desc">' + esc(e.desc) + "</td></tr>";
+    }).join("");
+    $("vListBody").closest(".table-scroll").hidden = !list.length;
+    $("vListEmpty").hidden = !!list.length;
+  }
+  function stepDay(to) {
+    var dates = dayList().dates, i = dates.indexOf(listDay);
+    if (to === "first") listDay = dates[0]; else if (to === "last") listDay = dates[dates.length - 1];
+    else if (dates[i + to]) listDay = dates[i + to];
+    highlight = null; pendingDelete = null; renderList();
+  }
+  $("lPrev").addEventListener("click", function () { stepDay(-1); });
+  $("lNext").addEventListener("click", function () { stepDay(1); });
+  $("lFirst").addEventListener("click", function () { stepDay("first"); });
+  $("lLast").addEventListener("click", function () { stepDay("last"); });
+  $("lToday").addEventListener("click", function () { listDay = D.todayJ(); highlight = null; renderList(); });
+  $("lDay").addEventListener("change", function () { listDay = $("lDay").value; highlight = null; renderList(); });
+  // the list follows the date typed in the form
+  $("vDate").addEventListener("input", function () { var d = D.normDate($("vDate").value); if (d && d !== listDay) { listDay = d; highlight = null; renderList(); } });
+  $("vListBody").addEventListener("click", function (ev) {
+    var t = ev.target.closest("button"); if (!t) return;
+    if (t.dataset.edit) { pendingDelete = null; startEdit(t.dataset.edit, true); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    else if (t.dataset.del) { pendingDelete = t.dataset.del; renderList(); }
+    else if (t.dataset.delNo) { pendingDelete = null; renderList(); }
+    else if (t.dataset.delYes) {
+      var id = t.dataset.delYes; pendingDelete = null;
+      D.api("DELETE", "/api/entries/" + id).then(function () {
+        entries = entries.filter(function (e) { return String(e.id) !== String(id); });
+        if (editing && String(editing.id) === String(id)) resetForm(true);
+        renderList(); D.setStatus("سند شماره " + toFa(id) + " حذف شد.");
+      }).catch(function (e) { D.setStatus("حذف نشد: " + e.message, true); renderList(); });
+    }
+  });
 
   D.start(function (first) {
     Promise.all([D.loadAccounts(), D.loadDetails(), D.api("GET", "/api/entries")]).then(function (r) {
       entries = (r[2] || []).map(D.fromServer);
       if (!first) return;
       resetForm(false);
+      listDay = D.todayJ(); renderList();
       var m = location.search.match(/[?&]edit=(\d+)/);
       // no autofocus on touch screens: it would pop up the keyboard and the account list over the form
       if (m) startEdit(m[1]); else if (!touch) $("vDrAcc").focus();
