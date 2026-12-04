@@ -237,6 +237,9 @@
       listDay = D.todayJ(); renderList();
       var m = location.search.match(/[?&]edit=(\d+)/);
       // no autofocus on touch screens: it would pop up the keyboard and the account list over the form
+      var qa = location.search.match(/[?&]amount=(\d+)/), qd = location.search.match(/[?&]desc=([^&]*)/);
+      if (!m && qa) { $("vAmount").value = toFa(+qa[1] / D.inFactor()); updateHint(); }
+      if (!m && qd) $("vDesc").value = decodeURIComponent(qd[1].replace(/\+/g, " "));
       if (m) startEdit(m[1]); else if (!touch) $("vDrAcc").focus();
     }).catch(function (e) { D.setStatus("بارگذاری نشد: " + e.message, true); });
   });

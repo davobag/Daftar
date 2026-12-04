@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Detail> Details => Set<Detail>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<AppUser> Users => Set<AppUser>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -60,6 +61,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => x.Code).IsUnique();
             e.HasIndex(x => x.Name).IsUnique();
             e.ToTable(t => t.HasCheckConstraint("ck_detail_code", "code > 0"));
+        });
+
+        b.Entity<Reminder>(e =>
+        {
+            e.ToTable("reminders");
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.Date).HasColumnName("date").HasMaxLength(10).IsRequired();
+            e.Property(x => x.Amount).HasColumnName("amount");
+            e.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(10).IsRequired().HasDefaultValue("pay");
+            e.Property(x => x.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
+            e.Property(x => x.PaidAt).HasColumnName("paid_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            e.HasIndex(x => new { x.PaidAt, x.Date });
+            e.ToTable(t => t.HasCheckConstraint("ck_reminder_amount", "amount > 0"));
         });
 
         b.Entity<AppUser>(e =>

@@ -77,13 +77,14 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 // صفحه‌ها: /report، /accounts، /settings (صفحه‌ی ثبت سند همان / است)
-foreach (var page in new[] { "voucher", "report", "accounts", "settings" })
+foreach (var page in new[] { "voucher", "report", "accounts", "reminders", "settings" })
     app.MapGet("/" + page, (IWebHostEnvironment env) =>
         Results.File(Path.Combine(env.WebRootPath, page + ".html"), "text/html; charset=utf-8"));
 
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapDetailEndpoints();
+app.MapReminderEndpoints();
 app.MapEntryEndpoints();
 app.MapExportEndpoints();
 app.MapSettingsEndpoints();

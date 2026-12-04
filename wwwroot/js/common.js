@@ -77,6 +77,16 @@
     var s = $("status"); if (!s) return;
     s.textContent = text; s.classList.toggle("warn", !!warn);
   };
+  /** Status line with a link in it; callers escape their own text. */
+  D.setStatusHtml = function (html) {
+    var s = $("status"); if (!s) return;
+    s.innerHTML = html; s.classList.remove("warn");
+  };
+  /** Count of open reminders on the nav item. */
+  D.setReminderBadge = function (n) {
+    var b = $("navRemBadge"); if (!b) return;
+    b.textContent = n ? D.toFa(n) : ""; b.hidden = !n;
+  };
 
   // ---------- API ----------
   D.api = function (method, url, data) {
@@ -257,6 +267,7 @@
     { href: "/", label: "داشبورد" },
     { href: "/voucher", label: "سند حسابداری" },
     { href: "/report", label: "دفاتر و تراز" },
+    { href: "/reminders", label: "یادآور مالی" },
     { href: "/accounts", label: "کدینگ حساب‌ها" },
     { href: "/settings", label: "تنظیمات" }
   ];
@@ -274,7 +285,8 @@
     var header = $("appHeader"), cur = currentPath();
     header.innerHTML = '<div><h1>دفتر روزنامه شخصی</h1><div class="sub" id="unitSub"></div></div>' +
       '<div class="topbar"><nav class="pages" aria-label="صفحه‌ها">' + pages.map(function (p) {
-        return '<a href="' + p.href + '"' + (p.href === cur ? ' aria-current="page"' : "") + ">" + p.label + "</a>";
+        return '<a href="' + p.href + '"' + (p.href === cur ? ' aria-current="page"' : "") + ">" + p.label +
+          (p.href === "/reminders" ? ' <span class="nav-badge" id="navRemBadge" hidden></span>' : "") + "</a>";
       }).join("") + '</nav><span class="status" id="status"></span><button type="button" class="small" id="logoutBtn">خروج</button></div>';
 
     $("loginForm").addEventListener("submit", function (ev) {
@@ -300,13 +312,27 @@
   }
   function showApp() {
     $("loginView").hidden = true; $("appView").hidden = false;
-    D.loadSettings().catch(function () {}).then(function () {
+    D.loadSettings().catch(function () {}).then(checkReminders).then(function (redirecting) {
+      if (redirecting) return;
       $("unitSub").textContent = "ورود مبالغ به " + D.unitName[D.cfg.inputCurrency] + "، گزارش به " + D.unitName[D.cfg.reportCurrency];
       if (onReady) onReady(!started);
       started = true;
     });
   }
   D.showLogin = showLogin;
+
+  // Open reminders: badge on the nav, and once per browser session the first page opened jumps to /reminders.
+  function checkReminders() {
+    var key = "daftar.remindersShown", shown = false;
+    try { shown = sessionStorage.getItem(key) === "1"; } catch (e) { shown = true; /* storage blocked: never redirect */ }
+    return D.api("GET", "/api/reminders/pending").then(function (r) {
+      var n = (r && r.count) || 0;
+      D.setReminderBadge(n);
+      try { sessionStorage.setItem(key, "1"); } catch (e) { /* ignore */ }
+      if (!shown && n > 0 && currentPath() !== "/reminders") { location.replace("/reminders"); return true; }
+      return false;
+    }).catch(function () { return false; });
+  }
 
   /** Every page calls D.start(fn): builds the header, checks login, then runs fn once the user is signed in. */
   D.start = function (fn) {

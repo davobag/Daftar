@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>یادآور مالی · دفتر روزنامه</title>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="wrap" id="appView" hidden>
+  <header id="appHeader"></header>
+  <section class="panel" aria-labelledby="remFormTitle">
+    <h2 id="remFormTitle">یادآور جدید</h2>
+    <form id="remForm" class="rem-form" novalidate>
+      <label>نوع
+        <select id="rmKind"><option value="pay">بدهکارم (پرداختنی)</option><option value="receive">بستانکارم (دریافتنی)</option></select>
+      </label>
+      <label>تاریخ سررسید <input id="rmDate" class="num" placeholder="۱۴۰۵/۰۹/۲۰" inputmode="numeric" autocomplete="off"></label>
+      <label><span>مبلغ (<span class="inUnit">تومان</span>)</span> <input id="rmAmount" class="num" inputmode="numeric" placeholder="۰" autocomplete="off"></label>
+      <label class="desc-l">شرح <input id="rmDesc" placeholder="مثلاً: قسط وام، یا طلب از رضا" autocomplete="off"></label>
+      <div class="btns">
+        <button type="submit" class="primary" id="rmSave">افزودن یادآور</button>
+        <button type="button" id="rmCancel" hidden>انصراف</button>
+      </div>
+    </form>
+    <div class="hint" id="rmAmountHint"></div>
+    <div class="err" id="rmErr" role="alert"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="remListTitle">
+    <div class="acct-head">
+      <h2 id="remListTitle">یادآورهای باز <span class="unit" id="remNote"></span></h2>
+      <label class="check inline-check"><input type="checkbox" id="rmShowPaid"> نمایش تسویه‌شده‌ها</label>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th class="acts-col">عملیات</th><th>سررسید</th><th>وضعیت</th><th class="amt">بدهکار (پرداختنی)</th><th class="amt">بستانکار (دریافتنی)</th><th>شرح</th></tr></thead>
+        <tbody id="remBody"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="remEmpty" hidden><strong>یادآور بازی نیست</strong>با فرم بالا پرداختی‌ها (قسط، اجاره) یا دریافتی‌های آینده (طلب از اشخاص) را اضافه کنید.</p>
+    <div class="hint">مبالغ به <span class="outUnit">ریال</span>. تا وقتی یادآور باز (تسویه‌نشده) باشد، اولین بار که برنامه را در هر نشست باز کنید به این صفحه می‌آیید.</div>
+  </section>
+</div>
+<script src="/js/common.js"></script>
+<script src="/js/reminders.js"></script>
+</body>
+</html>
